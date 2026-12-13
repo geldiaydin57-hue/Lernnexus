@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <title>LernNexus AI – Deine persönliche KI-Lernplattform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Flashcard Flip */
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d { transform-style: preserve-3d; }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 { transform: rotateY(180deg); }
+
+    /* Voice Orb Pulse Animations */
+    @keyframes pulseBlue {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
+      50% { transform: scale(1.05); box-shadow: 0 0 0 18px rgba(99, 102, 241, 0); }
+    }
+    @keyframes pulseGreen {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 22px rgba(16, 185, 129, 0); }
+    }
+    .orb-listening { animation: pulseBlue 1.4s infinite ease-in-out; }
+    .orb-speaking { animation: pulseGreen 1.1s infinite ease-in-out; }
+
+    /* Subtle Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+    /* Hide scrollbar for clean horizontal tab bar on mobile */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased flex flex-col min-h-[100dvh] w-full selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
+
+  <!-- ==================== 1. FULL-SCREEN AUTH / PROFILE SCREEN ==================== -->
+  <div id="auth-screen" class="min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/60 via-slate-950 to-slate-950">
+    <div class="w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl p-5 sm:p-8 space-y-5">
+      <!-- Brand Header -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-600 to-blue-600 flex items-center justify-center text-white font-extrabold text-xl shadow-lg shadow-indigo-600/30">
+          LN
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">LernNexus AI</h1>
+        <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
+          Deine persönliche KI-Lernplattform. Jeder Account speichert seine eigenen Fächer, Karteikarten und Fortschritte getrennt.
+        </p>
+      </div>
+
+      <!-- Saved Profiles / Quick Switch Bar (shown if accounts exist on device) -->
+      <div id="saved-profiles-section" class="hidden space-y-2 p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Schnell-Login auf diesem Gerät</span>
+          <span id="saved-profiles-count" class="text-[11px] text-slate-500">0 Profile</span>
+        </div>
+        <div id="saved-profiles-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Auth Mode Switcher -->
+      <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-950 border border-slate-800">
+        <button id="auth-tab-register" type="button" onclick="setAuthMode('register')" class="py-2.5 rounded-xl text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow">
+          Account erstellen
+        </button>
+        <button id="auth-tab-login" type="button" onclick="setAuthMode('login')" class="py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white">
+          Anmelden
+        </button>
+      </div>
+
+      <!-- Inline Feedback Banner -->
+      <div id="auth-feedback-box" class="hidden p-3 rounded-2xl text-xs font-medium border space-y-2"></div>
+
+      <!-- Registration / Login Form -->
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5" novalidate>
+        <div id="auth-name-group">
+          <label for="auth-name-input" class="block text-xs font-semibold text-slate-300 mb-1">Dein Name</label>
+          <input id="auth-name-input" type="text" autocomplete="name" placeholder="z. B. Max, Mia, Leon..." class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="auth-email-input" class="block text-xs font-semibold text-slate-300 mb-1">E-Mail oder Benutzername</label>
+          <input id="auth-email-input" type="text" autocomplete="username" placeholder="z. B. max@schule.de oder max123" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="auth-password-input" class="block text-xs font-semibold text-slate-300 mb-1">Passwort <span class="text-slate-500 font-normal">(mind. 4 Zeichen)</span></label>
+          <input id="auth-password-input" type="password" autocomplete="current-password" placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+
+        <button id="auth-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition active:scale-[0.99]">
+          Account erstellen & starten
+        </button>
+      </form>
+
+      <!-- Divider -->
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-slate-800 w-full"></div>
+        <span class="bg-slate-900 px-3 text-[11px] text-slate-500">oder ohne Passwort</span>
+      </div>
+
+      <!-- Instant Guest Mode -->
+      <button type="button" onclick="startGuestAccount()" class="w-full py-3 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+        <span>🚀</span>
+        <span>Sofort als Gast starten (1 Klick)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. FULL-SCREEN MAIN APPLICATION ==================== -->
+  <div id="app-shell" class="hidden flex-col min-h-[100dvh] w-full max-w-full">
+
+    <!-- Sticky Full-Width Top Navigation Bar -->
+    <header class="sticky top-0 z-30 w-full bg-slate-900/90 backdrop-blur-xl border-b border-slate-800/90">
+      <div class="w-full max-w-7xl mx-auto px-3 sm:px-6">
+        <!-- Top Row: Brand + User Controls -->
+        <div class="flex items-center justify-between h-14 sm:h-16 gap-2">
+          <!-- Brand -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-indigo-600/25">
+              LN
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">LernNexus AI</span>
+                <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                  ● Lokal gespeichert
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Controls: XP Badge, Settings, Account Switcher -->
+          <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <!-- XP Pill -->
+            <div class="hidden xs:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-bold">
+              <span>⚡</span>
+              <span id="header-xp-badge">0 XP</span>
+            </div>
+
+            <!-- Settings Button -->
+            <button type="button" onclick="openModal('settings-modal')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-200 text-xs font-semibold transition flex items-center gap-1.5" title="Einstellungen, Backup & API-Key">
+              <span>⚙️</span>
+              <span class="hidden md:inline">Einstellungen</span>
+            </button>
+
+            <!-- User Profile & Switch/Logout -->
+            <div class="flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-2xl bg-slate-800/90 border border-slate-700/80">
+              <div id="user-avatar-initials" class="w-7 h-7 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                U
+              </div>
+              <span id="user-display-name" class="hidden sm:inline text-xs font-bold text-slate-200 max-w-[100px] truncate pr-1">Nutzer</span>
+              <button type="button" onclick="logoutToSwitcher()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 text-[11px] font-bold border border-slate-700/80 transition" title="Konto wechseln oder abmelden">
+                Wechseln
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Responsive 4-Tab Bar -->
+        <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-2.5 pt-0.5" aria-label="Hauptbereiche">
+          <button type="button" data-tab="overview" onclick="switchTab('overview')" class="nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+            <span>🏠</span>
+            <span>Übersicht</span>
+          </button>
+
+          <button type="button" data-tab="tutor" onclick="switchTab('tutor')" class="nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+            <span>🎙️</span>
+            <span>KI-Tutor</span>
+          </button>
+
+          <button type="button" data-tab="flashcards" onclick="switchTab('flashcards')" class="nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+            <span>🃏</span>
+            <span>Karteikarten</span>
+            <span id="nav-due-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/25 text-indigo-200">0</span>
+          </button>
+
+          <button type="button" data-tab="quiz" onclick="switchTab('quiz')" class="nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+            <span>📝</span>
+            <span>Quiz & Planer</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Fluid Content Area -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col">
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: ÜBERSICHT (DASHBOARD)                                        -->
+      <!-- =================================================================== -->
+      <section id="panel-overview" class="tab-panel space-y-5 sm:space-y-6">
+        <!-- Welcome Banner -->
+        <div class="p-5 sm:p-7 rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-blue-600 text-white shadow-xl shadow-indigo-950/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <h2 id="welcome-heading" class="text-xl sm:text-2xl font-extrabold tracking-tight">Hallo! 👋</h2>
+            <p class="text-xs sm:text-sm text-indigo-100 max-w-2xl leading-relaxed">
+              Dein persönlicher Lernbereich ist aktiv. Lege deine eigenen Fächer an, trainiere mit dem KI-Tutor oder lerne mit Karteikarten.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="openModal('subject-modal')" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs sm:text-sm shadow transition">
+              + Eigenes Fach
+            </button>
+            <button id="sample-data-btn" type="button" onclick="loadSampleData7thGrade()" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs sm:text-sm transition">
+              ✨ Beispieldaten für 7. Klasse laden
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Stat Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <div class="text-xs font-semibold text-slate-400">Fällige Karten</div>
+            <div id="stat-due-cards" class="text-2xl sm:text-3xl font-extrabold text-indigo-400 mt-1">0</div>
+            <div class="text-[11px] text-slate-500 mt-1">Spaced Repetition</div>
+          </div>
+
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <div class="text-xs font-semibold text-slate-400">Lern-Streak & XP</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1"><span id="stat-streak">1</span> Tage 🔥</div>
+            <div id="stat-xp-sub" class="text-[11px] text-slate-500 mt-1">0 XP gesammelt</div>
+          </div>
+
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <div class="text-xs font-semibold text-slate-400">Tests & Notenschnitt</div>
+            <div id="stat-quiz-count" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">0</div>
+            <div id="stat-avg-grade" class="text-[11px] text-slate-500 mt-1">Noch kein Test</div>
+          </div>
+
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <div class="text-xs font-semibold text-slate-400">Eigene Termine</div>
+            <div id="stat-exams-count" class="text-2xl sm:text-3xl font-extrabold text-violet-400 mt-1">0</div>
+            <div id="stat-next-exam" class="text-[11px] text-slate-500 mt-1 truncate">Keine Termine</div>
+          </div>
+        </div>
+
+        <!-- Quick Start Action Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <button type="button" onclick="switchTab('tutor')" class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/40 text-left transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🎙️</span>
+              <span class="text-xs font-bold text-indigo-400 group-hover:translate-x-0.5 transition">Öffnen →</span>
+            </div>
+            <div class="font-bold text-sm sm:text-base text-white mt-2">KI-Tutor & Sprachmodus</div>
+            <p class="text-xs text-slate-400 mt-1">Chatten, Hausaufgaben-Foto prüfen lassen oder live sprechen.</p>
+          </button>
+
+          <button type="button" onclick="switchTab('flashcards')" class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/40 text-left transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🃏</span>
+              <span class="text-xs font-bold text-indigo-400 group-hover:translate-x-0.5 transition">Lernen →</span>
+            </div>
+            <div class="font-bold text-sm sm:text-base text-white mt-2">Karteikarten-Trainer</div>
+            <p class="text-xs text-slate-400 mt-1">Eigene Stapel lernen oder Karten per KI aus Themen erstellen.</p>
+          </button>
+
+          <button type="button" onclick="switchTab('quiz')" class="p-4 sm:p-5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/40 text-left transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">📝</span>
+              <span class="text-xs font-bold text-indigo-400 group-hover:translate-x-0.5 transition">Testen →</span>
+            </div>
+            <div class="font-bold text-sm sm:text-base text-white mt-2">Probeprüfung & Planer</div>
+            <p class="text-xs text-slate-400 mt-1">KI-Tests mit Schulnote 1–6 schreiben & eigene Termine planen.</p>
+          </button>
+        </div>
+
+        <!-- Subjects & Exams Split -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+          <!-- My Subjects (7 cols) -->
+          <div class="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base sm:text-lg text-white">📚 Meine Fächer</h3>
+              <button type="button" onclick="openModal('subject-modal')" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 text-xs font-bold transition">
+                + Fach hinzufügen
+              </button>
+            </div>
+            <div id="overview-subjects-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Upcoming Exams (5 cols) -->
+          <div class="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base sm:text-lg text-white">📅 Anstehende Termine</h3>
+              <button type="button" onclick="openModal('exam-modal')" class="px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 text-xs font-bold transition">
+                + Termin
+              </button>
+            </div>
+            <div id="overview-exams-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: KI-TUTOR (CHAT & LIVE-SPRACHMODUS)                           -->
+      <!-- =================================================================== -->
+      <section id="panel-tutor" class="tab-panel hidden flex-1 flex flex-col space-y-4">
+        <!-- Tutor Top Controls -->
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm sm:text-base text-white">🎙️ KI-Tutor</span>
+            <select id="tutor-subject-select" onchange="setActiveSubject(this.value)" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <!-- Responsive View Switcher -->
+          <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800">
+            <button type="button" id="layout-both-btn" onclick="setTutorLayout('both')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">Beides</button>
+            <button type="button" id="layout-voice-btn" onclick="setTutorLayout('voice')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">🎙️ Reden</button>
+            <button type="button" id="layout-chat-btn" onclick="setTutorLayout('chat')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">💬 Chat</button>
+          </div>
+        </div>
+
+        <!-- Split / Toggleable Tutor Area -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-h-[460px]">
+          <!-- Live Voice Panel (5 cols) -->
+          <div id="tutor-voice-panel" class="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-indigo-950/80 via-slate-900 to-slate-900 border border-indigo-500/25 flex flex-col justify-between space-y-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Live Sprach-Tutor
+              </span>
+              <select id="voice-lang-select" onchange="updateVoiceLanguage()" class="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-700 text-xs font-semibold text-white focus:outline-none">
+                <option value="de-DE">🇩🇪 Deutsch</option>
+                <option value="en-GB">🇬🇧 Englisch (UK)</option>
+                <option value="fr-FR">🇫🇷 Französisch</option>
+              </select>
+            </div>
+
+            <!-- Interactive Mic Orb -->
+            <div class="flex flex-col items-center text-center py-2 space-y-3.5">
+              <button type="button" id="voice-orb-btn" onclick="toggleVoiceSession()" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex flex-col items-center justify-center shadow-2xl border-4 border-white/15 transition-transform active:scale-95 cursor-pointer">
+                <span id="voice-orb-icon" class="text-3xl sm:text-4xl">🎙️</span>
+                <span id="voice-orb-label" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mt-1 text-white">Tippen zum Reden</span>
+              </button>
+
+              <div class="space-y-1 max-w-xs">
+                <div id="voice-status-text" class="text-sm font-bold text-white">Bereit zum Sprechen</div>
+                <p id="voice-live-transcript" class="text-xs text-indigo-200/80 min-h-[32px] italic">
+                  Tippe auf das Mikrofon und stelle deine Frage laut.
+                </p>
+              </div>
+            </div>
+
+            <!-- Voice Controls & Quick Drills -->
+            <div class="space-y-3 pt-3 border-t border-slate-800/80">
+              <div class="flex items-center justify-between text-xs">
+                <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+                  <input id="auto-speak-toggle" type="checkbox" checked class="accent-indigo-500 w-4 h-4 rounded" />
+                  <span>Antworten laut vorlesen</span>
+                </label>
+                <button type="button" onclick="stopSpeaking()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">⏹️ Stopp</button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="startOralDrill('quiz')" class="p-2.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-left text-slate-200 transition">
+                  🎯 Mündlich abfragen
+                </button>
+                <button type="button" onclick="startOralDrill('practice')" class="p-2.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-left text-slate-200 transition">
+                  🗣️ Sätze & Aussprache
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Panel (7 cols) -->
+          <div id="tutor-chat-panel" class="lg:col-span-7 flex flex-col h-[520px] sm:h-[560px] rounded-3xl bg-slate-900/90 border border-slate-800 overflow-hidden">
+            <!-- Quick Prompts Bar -->
+            <div class="p-3 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="triggerQuickPrompt('Erkläre mir das Thema einfach und Schritt für Schritt mit Beispielen.')" class="px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/20 text-xs font-semibold transition">
+                  💡 Erkläre einfach
+                </button>
+                <button type="button" onclick="triggerQuickPrompt('Frag mich jetzt zu diesem Thema ab und warte auf meine Antwort.')" class="px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/20 text-xs font-semibold transition">
+                  🎯 Frag mich ab
+                </button>
+                <button type="button" onclick="triggerQuickPrompt('Korrigiere meine Lösung oder mein Foto und gib mir eine Schulnote (1–6) mit Tipps.')" class="px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/20 text-xs font-semibold transition">
+                  ✅ Korrigiere & benote (1–6)
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="saveChatToCardsModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200" title="Als Karteikarten speichern">
+                  🃏 → Karten
+                </button>
+                <button type="button" onclick="clearTutorChat()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-400 hover:text-rose-400" title="Chat leeren">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            <!-- Chat Messages Feed -->
+            <div id="tutor-messages" class="flex-1 p-4 space-y-3 overflow-y-auto"></div>
+
+            <!-- Homework Photo Preview -->
+            <div id="tutor-image-preview-box" class="hidden px-4 py-2 bg-indigo-950/60 border-t border-indigo-500/30 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <img id="tutor-image-preview" src="" alt="Vorschau" class="w-10 h-10 object-cover rounded-lg border border-indigo-400" />
+                <span class="text-xs font-semibold text-indigo-200">Aufgaben-Foto angehängt</span>
+              </div>
+              <button type="button" onclick="removeTutorImage()" class="text-xs font-bold text-rose-400 hover:underline">Entfernen</button>
+            </div>
+
+            <!-- Chat Input Form -->
+            <form onsubmit="sendTutorMessage(event)" class="p-3 border-t border-slate-800 bg-slate-950/50 flex items-end gap-2">
+              <label class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer transition shrink-0 text-sm" title="Foto von Hausaufgabe hochladen">
+                <span>📸</span>
+                <input id="tutor-image-input" type="file" accept="image/*" onchange="handleTutorImageUpload(event)" class="hidden" />
+              </label>
+
+              <textarea id="tutor-prompt" rows="1" onkeydown="handleChatKeydown(event)" placeholder="Frage stellen oder Lösung eintippen..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none max-h-28"></textarea>
+
+              <button id="tutor-send-btn" type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition shrink-0">
+                Senden
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: KARTEIKARTEN (SPACED REPETITION)                             -->
+      <!-- =================================================================== -->
+      <section id="panel-flashcards" class="tab-panel hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">🃏 Karteikarten & Spaced Repetition</h2>
+            <p class="text-xs text-slate-400">Tippe auf eine Karte zum Umdrehen. Lückentexte mit <code class="px-1 py-0.5 rounded bg-slate-800 text-indigo-300">[...]</code> werden hervorgehoben.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openModal('ai-card-modal')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow transition">
+              ✨ KI-Karten zum Thema
+            </button>
+            <button type="button" onclick="openModal('manual-card-modal')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition">
+              + Karte erstellen
+            </button>
+          </div>
+        </div>
+
+        <!-- Subject Filter Pills -->
+        <div id="flashcard-subject-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Active Study Stage -->
+        <div class="w-full max-w-2xl mx-auto">
+          <div id="flashcard-stage" class="space-y-4">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-400 px-1">
+              <span id="card-counter-label">Karte 1 von 1</span>
+              <span class="hidden sm:inline">Leertaste = Umdrehen • Tasten 1–4 = Bewerten</span>
+            </div>
+
+            <!-- 3D Flip Card -->
+            <div onclick="flipFlashcard()" class="perspective-1000 cursor-pointer select-none w-full">
+              <div id="flashcard-inner" class="relative w-full min-h-[260px] sm:min-h-[300px] transition-transform duration-500 transform-style-3d">
+                <!-- Front -->
+                <div class="absolute inset-0 backface-hidden rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-8 flex flex-col justify-between shadow-xl">
+                  <div class="flex items-center justify-between">
+                    <span id="card-front-subject" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">Fach</span>
+                    <button type="button" onclick="event.stopPropagation(); speakCardFront()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
+                      🔊 Vorlesen
+                    </button>
+                  </div>
+                  <div id="card-front-text" class="text-base sm:text-xl font-bold text-center text-white my-auto leading-relaxed px-2"></div>
+                  <div class="text-center text-[11px] text-slate-500">Tippen zum Umdrehen</div>
+                </div>
+
+                <!-- Back -->
+                <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 border border-indigo-500/40 p-5 sm:p-8 flex flex-col justify-between shadow-xl">
+                  <div class="flex items-center justify-between">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">Antwort</span>
+                    <button type="button" onclick="event.stopPropagation(); deleteCurrentCard()" class="text-xs text-rose-400 hover:underline font-semibold">Löschen</button>
+                  </div>
+                  <div id="card-back-text" class="text-sm sm:text-lg font-semibold text-center text-white my-auto leading-relaxed px-2"></div>
+                  <div id="card-hint-text" class="text-center text-xs text-indigo-300/80 italic"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4 Difficulty Rating Buttons -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" onclick="rateCard(1)" class="p-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 font-bold text-xs transition">
+                <span class="block text-sm">1 • Nochmal</span>
+                <span class="text-[10px] opacity-75">&lt; 1 Min</span>
+              </button>
+              <button type="button" onclick="rateCard(2)" class="p-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-300 font-bold text-xs transition">
+                <span class="block text-sm">2 • Schwer</span>
+                <span class="text-[10px] opacity-75">12 Std</span>
+              </button>
+              <button type="button" onclick="rateCard(3)" class="p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 font-bold text-xs transition">
+                <span class="block text-sm">3 • Gut</span>
+                <span id="rate-good-label" class="text-[10px] opacity-75">1 Tag</span>
+              </button>
+              <button type="button" onclick="rateCard(4)" class="p-3 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 text-indigo-300 font-bold text-xs transition">
+                <span class="block text-sm">4 • Einfach</span>
+                <span id="rate-easy-label" class="text-[10px] opacity-75">4 Tage</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty / All Done State -->
+          <div id="flashcard-empty" class="hidden text-center p-7 sm:p-10 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+            <div class="text-4xl">🎉</div>
+            <h3 id="empty-deck-title" class="text-lg font-extrabold text-white">Keine fälligen Karten</h3>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+              Erstelle neue eigene Karteikarten oder lass dir automatisch Karten zu deinem Thema generieren.
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button id="practice-all-btn" type="button" onclick="enablePracticeAll()" class="hidden px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">
+                🔄 Alle Karten frei üben
+              </button>
+              <button type="button" onclick="openModal('ai-card-modal')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                ✨ Mit KI generieren
+              </button>
+              <button type="button" onclick="openModal('manual-card-modal')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">
+                + Manuell erstellen
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: QUIZ & PLANER                                                -->
+      <!-- =================================================================== -->
+      <section id="panel-quiz" class="tab-panel hidden space-y-6">
+        <!-- Part A: AI Practice Quiz -->
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">📝 KI-Übungsquiz & Notenbewertung (1–6)</h2>
+            <p class="text-xs text-slate-400">Generiere gemischte Aufgaben (Multiple Choice & Freitext) und erhalte eine sofortige Auswertung.</p>
+          </div>
+
+          <div id="quiz-setup-box" class="p-5 sm:p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Fach</label>
+                <select id="quiz-subject-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Umfang</label>
+                <select id="quiz-mode-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
+                  <option value="quick">Kurz-Quiz (4 Fragen)</option>
+                  <option value="exam">Probeprüfung (6 Fragen + Timer)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Klasse / Niveau</label>
+                <input id="quiz-level-input" type="text" value="7. Klasse" placeholder="z. B. 7. Klasse Gymnasium" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-400 mb-1">Thema eingeben</label>
+              <input id="quiz-topic-input" type="text" placeholder="z. B. Will-future & Conditional 1, Bruchrechnung, Zellaufbau..." class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+
+            <div class="flex justify-end">
+              <button id="start-quiz-btn" type="button" onclick="startAiQuiz()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow transition">
+                🚀 Quiz mit KI erstellen
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Quiz Container -->
+          <div id="quiz-active-box" class="hidden space-y-4">
+            <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-900 border border-slate-800">
+              <span id="quiz-title-display" class="font-bold text-sm text-white">Übungsquiz</span>
+              <span id="quiz-timer-display" class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 font-mono font-bold text-xs">⏱️ --:--</span>
+            </div>
+            <div id="quiz-questions-container" class="space-y-3"></div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="cancelQuiz()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Abbrechen</button>
+              <button id="submit-quiz-btn" type="button" onclick="gradeActiveQuiz()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow transition">
+                ✅ Abgeben & benoten
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiz Result Container -->
+          <div id="quiz-result-box" class="hidden space-y-4"></div>
+        </div>
+
+        <!-- Part B: Exam Countdown & Smart Notes -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 pt-4 border-t border-slate-800/80">
+          <!-- Exam Countdown & Checklist -->
+          <div class="p-5 sm:p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base text-white">📅 Prüfungs-Countdown</h3>
+              <button type="button" onclick="openModal('exam-modal')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                + Termin
+              </button>
+            </div>
+            <div id="planner-exams-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Smart Notes -->
+          <div class="p-5 sm:p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base text-white">📒 Smart-Notizen</h3>
+              <button type="button" onclick="createNewNote()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">
+                + Neue Notiz
+              </button>
+            </div>
+            <div id="notes-tabs-list" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+            <div class="space-y-2.5">
+              <input id="note-title-input" type="text" placeholder="Titel der Notiz..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-semibold text-white" />
+              <textarea id="note-content-input" rows="4" placeholder="Schreibe hier Regeln, Vokabeln oder Zusammenfassungen..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 resize-none"></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                  <button type="button" onclick="saveCurrentNote()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Speichern</button>
+                  <button type="button" onclick="deleteCurrentNote()" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold">Löschen</button>
+                </div>
+                <button type="button" onclick="convertNoteToCards()" class="px-3 py-2 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 text-xs font-bold">
+                  🃏 In Karten umwandeln
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Add Subject -->
+  <div id="subject-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold text-white">+ Eigenes Fach anlegen</h3>
+        <button type="button" onclick="closeModal('subject-modal')" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Fachname</label>
+        <input id="new-subject-name" type="text" placeholder="z. B. Englisch, Mathematik, Biologie..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Icon (Emoji)</label>
+        <input id="new-subject-icon" type="text" value="📘" maxlength="4" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('subject-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Abbrechen</button>
+        <button type="button" onclick="addSubject()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Exam -->
+  <div id="exam-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold text-white">📅 Prüfungstermin eintragen</h3>
+        <button type="button" onclick="closeModal('exam-modal')" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Titel / Fach</label>
+        <input id="new-exam-title" type="text" placeholder="z. B. Englisch Klassenarbeit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Datum</label>
+        <input id="new-exam-date" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Themen / Checkliste</label>
+        <input id="new-exam-topics" type="text" placeholder="z. B. Conditional 1 & 2, Paragraph Writing" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('exam-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Abbrechen</button>
+        <button type="button" onclick="addExam()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: AI Card Generator -->
+  <div id="ai-card-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold text-white">✨ KI-Karteikarten generieren</h3>
+        <button type="button" onclick="closeModal('ai-card-modal')" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Fach</label>
+        <select id="ai-card-subject" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Thema oder Lernzettel einfügen</label>
+        <textarea id="ai-card-prompt" rows="4" placeholder="z. B. Englisch Conditional 1 & 2 Regeln und Beispiele..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('ai-card-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Abbrechen</button>
+        <button id="ai-card-submit-btn" type="button" onclick="generateAiCards()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+          5 Karten erstellen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manual Card -->
+  <div id="manual-card-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold text-white">+ Karteikarte erstellen</h3>
+        <button type="button" onclick="closeModal('manual-card-modal')" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Fach</label>
+        <select id="manual-card-subject" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Vorderseite (Frage oder Lücke mit [...])</label>
+        <textarea id="manual-card-front" rows="2" placeholder="Frage eingeben..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Rückseite (Antwort)</label>
+        <textarea id="manual-card-back" rows="2" placeholder="Antwort eingeben..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-400 mb-1">Merkhilfe (optional)</label>
+        <input id="manual-card-hint" type="text" placeholder="Optionaler Tipp..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('manual-card-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Abbrechen</button>
+        <button type="button" onclick="saveManualCard()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings, Profile, Backup & API Key -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold text-white">⚙️ Profil, Backup & Einstellungen</h3>
+        <button type="button" onclick="closeModal('settings-modal')" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">✕</button>
+      </div>
+
+      <!-- Profile Name Edit -->
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-300">Dein Profilname</label>
+        <div class="flex gap-2">
+          <input id="settings-name-input" type="text" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+          <button type="button" onclick="updateProfileName()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Speichern</button>
+        </div>
+      </div>
+
+      <!-- Optional Custom Gemini API Key -->
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <label class="block text-xs font-bold text-slate-300">Eigener Gemini API-Key (optional)</label>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Hier in der Chat-Vorschau läuft die KI automatisch. Falls du die Datei später als eigene Webseite (z. B. Netlify/GitHub Pages) nutzt, kannst du hier deinen eigenen kostenlosen Google AI Studio Key eintragen.
+        </p>
+        <div class="flex gap-2">
+          <input id="settings-apikey-input" type="password" placeholder="AIzaSy... (optional)" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white" />
+          <button type="button" onclick="saveApiKeySetting()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">OK</button>
+        </div>
+      </div>
+
+      <!-- JSON Backup Export / Import -->
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-xs font-bold text-slate-300">Fortschritt übertragen & sichern (JSON)</div>
+        <p class="text-[11px] text-slate-400">Exportiere deinen Account, um ihn zwischen iPhone und PC zu übertragen.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportUserBackup()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">
+            ⬇️ Backup speichern
+          </button>
+          <label class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white text-center cursor-pointer transition">
+            ⬆️ Backup laden
+            <input type="file" accept=".json" onchange="importUserBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Switch Account / Logout -->
+      <div class="pt-3 border-t border-slate-800">
+        <button type="button" onclick="closeModal('settings-modal'); logoutToSwitcher();" class="w-full py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition">
+          🔄 Account wechseln / Abmelden
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 100% LOCALSTORAGE-BASED APPLICATION LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. PURE LOCALSTORAGE ACCOUNT & DATA ENGINE (ZERO EXTERNAL AUTH FAILURES)
+    // =========================================================================
+    const ACCOUNTS_KEY = 'lernnexus_accounts_v3';
+    const SESSION_KEY = 'lernnexus_session_v3';
+
+    let memoryFallbackAccounts = {};
+    let memoryFallbackSession = null;
+
+    function safeGetStorage(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (e) {
+        return key === ACCOUNTS_KEY ? JSON.stringify(memoryFallbackAccounts) : memoryFallbackSession;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch (e) {
+        if (key === ACCOUNTS_KEY) memoryFallbackAccounts = JSON.parse(value);
+        if (key === SESSION_KEY) memoryFallbackSession = value;
+      }
+    }
+
+    function safeRemoveStorage(key) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch (e) {
+        if (key === SESSION_KEY) memoryFallbackSession = null;
+      }
+    }
+
+    function getAllAccounts() {
+      try {
+        const raw = safeGetStorage(ACCOUNTS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAllAccounts(accountsObj) {
+      safeSetStorage(ACCOUNTS_KEY, JSON.stringify(accountsObj));
+    }
+
+    function createInitialUserData(name, email, password, isGuest = false) {
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        id: 'user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: name || 'Lernender',
+        email: (email || '').toLowerCase().trim(),
+        password: password || '',
+        isGuest: isGuest,
+        xp: 0,
+        streak: 1,
+        lastActiveDate: today,
+        apiKey: '',
+        activeSubjectId: 'allgemein',
+        tutorLayout: 'both',
+        subjects: [
+          { id: 'allgemein', name: 'Allgemein', icon: '📘' }
+        ],
+        decks: [],
+        cards: [],
+        exams: [],
+        notes: [],
+        quizHistory: [],
+        chatHistory: [
+          {
+            role: 'ai',
+            text: `Hallo ${name || 'Lernender'}! 👋 Willkommen in deinem eigenen Lernbereich. Stelle mir eine Frage, lade ein Foto deiner Aufgaben hoch oder tippe auf **„Tippen zum Reden“**.`
+          }
+        ]
+      };
+    }
+
+    let currentUser = null;
+    let authMode = 'register';
+    let currentTab = 'overview';
+    let selectedSubjectFilter = 'all';
+    let currentCardIndex = 0;
+    let isCardFlipped = false;
+    let practiceAllMode = false;
+    let activeNoteId = null;
+    let pendingImageBase64 = null;
+    let pendingImageMime = null;
+    let activeQuiz = null;
+    let quizTimer = null;
+    let quizSecondsRemaining = 0;
+
+    // Speech API state
+    let recognition = null;
+    let isListening = false;
+    let isSpeaking = false;
+
+    function persistCurrentUser() {
+      if (!currentUser) return;
+      const accounts = getAllAccounts();
+      accounts[currentUser.id] = currentUser;
+      saveAllAccounts(accounts);
+      safeSetStorage(SESSION_KEY, currentUser.id);
+    }
+
+    function addXp(points) {
+      if (!currentUser) return;
+      currentUser.xp = (currentUser.xp || 0) + points;
+      persistCurrentUser();
+      updateHeaderBadges();
+    }
+
+    // =========================================================================
+    // 2. AUTHENTICATION HANDLERS (100% SYNCHRONOUS & ERROR-PROOF)
+    // =========================================================================
+    function renderSavedProfilesBar() {
+      const accounts = Object.values(getAllAccounts());
+      const section = document.getElementById('saved-profiles-section');
+      const list = document.getElementById('saved-profiles-list');
+      const count = document.getElementById('saved-profiles-count');
+
+      if (accounts.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      count.textContent = `${accounts.length} ${accounts.length === 1 ? 'Profil' : 'Profile'}`;
+      list.innerHTML = accounts.map(acc => `
+        <button type="button" onclick="quickSwitchToAccount('${acc.id}')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600/20 border border-slate-700 hover:border-indigo-500 text-xs font-bold text-slate-200 transition">
+          <span class="w-5 h-5 rounded-lg bg-indigo-600 text-white text-[10px] flex items-center justify-center font-extrabold">
+            ${(acc.name || 'U').slice(0, 2).toUpperCase()}
+          </span>
+          <span>${escapeHtml(acc.name)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.quickSwitchToAccount = function(userId) {
+      const accounts = getAllAccounts();
+      if (accounts[userId]) {
+        enterDashboardWithUser(accounts[userId]);
+        showToast(`Willkommen zurück, ${accounts[userId].name}!`, 'success');
+      }
+    };
+
+    window.setAuthMode = function(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      hideAuthFeedback();
+
+      document.getElementById('auth-name-group').classList.toggle('hidden', !isReg);
+      document.getElementById('auth-submit-btn').textContent = isReg
+        ? 'Account erstellen & starten'
+        : 'Jetzt anmelden';
+
+      document.getElementById('auth-tab-register').className = isReg
+        ? 'py-2.5 rounded-xl text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow'
+        : 'py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white';
+
+      document.getElementById('auth-tab-login').className = !isReg
+        ? 'py-2.5 rounded-xl text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow'
+        : 'py-2.5 rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white';
+    };
+
+    function showAuthFeedback(htmlMessage, type = 'error') {
+      const box = document.getElementById('auth-feedback-box');
+      box.classList.remove('hidden', 'bg-rose-500/15', 'border-rose-500/30', 'text-rose-200', 'bg-indigo-500/15', 'border-indigo-500/30', 'text-indigo-200');
+      if (type === 'error') {
+        box.classList.add('bg-rose-500/15', 'border-rose-500/30', 'text-rose-200');
+      } else {
+        box.classList.add('bg-indigo-500/15', 'border-indigo-500/30', 'text-indigo-200');
+      }
+      box.innerHTML = htmlMessage;
+    }
+
+    function hideAuthFeedback() {
+      document.getElementById('auth-feedback-box').classList.add('hidden');
+    }
+
+    window.handleAuthSubmit = function(e) {
+      if (e) e.preventDefault();
+      hideAuthFeedback();
+
+      const rawName = document.getElementById('auth-name-input').value.trim();
+      const rawEmail = document.getElementById('auth-email-input').value.trim().toLowerCase();
+      const password = document.getElementById('auth-password-input').value;
+
+      if (!rawEmail) {
+        showAuthFeedback('Bitte gib eine E-Mail-Adresse oder einen Benutzernamen ein.');
+        return;
+      }
+      if (!password || password.length < 4) {
+        showAuthFeedback('Dein Passwort muss mindestens <strong>4 Zeichen</strong> lang sein.');
+        return;
+      }
+
+      const accounts = getAllAccounts();
+      const existingAccount = Object.values(accounts).find(a => (a.email || '').toLowerCase() === rawEmail);
+
+      if (authMode === 'register') {
+        if (existingAccount) {
+          showAuthFeedback(`
+            <div>Für <strong>${escapeHtml(rawEmail)}</strong> existiert bereits ein Account (${escapeHtml(existingAccount.name)}).</div>
+            <button type="button" onclick="directLoginExisting('${existingAccount.id}')" class="mt-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">
+              Direkt mit diesem Account anmelden →
+            </button>
+          `, 'info');
+          return;
+        }
+
+        const displayName = rawName || rawEmail.split('@')[0] || 'Lernender';
+        const newUser = createInitialUserData(displayName, rawEmail, password, false);
+        accounts[newUser.id] = newUser;
+        saveAllAccounts(accounts);
+        enterDashboardWithUser(newUser);
+        showToast(`Account für ${displayName} erstellt!`, 'success');
+      } else {
+        if (!existingAccount) {
+          showAuthFeedback(`
+            <div>Kein Account mit <strong>${escapeHtml(rawEmail)}</strong> gefunden.</div>
+            <button type="button" onclick="setAuthMode('register')" class="mt-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">
+              Jetzt neuen Account damit erstellen →
+            </button>
+          `, 'info');
+          return;
+        }
+        if (existingAccount.password && existingAccount.password !== password) {
+          showAuthFeedback('Das Passwort stimmt nicht. Bitte prüfe deine Eingabe.');
+          return;
+        }
+        enterDashboardWithUser(existingAccount);
+        showToast(`Willkommen zurück, ${existingAccount.name}!`, 'success');
+      }
+    };
+
+    window.directLoginExisting = function(userId) {
+      const accounts = getAllAccounts();
+      if (accounts[userId]) {
+        enterDashboardWithUser(accounts[userId]);
+        showToast(`Angemeldet als ${accounts[userId].name}!`, 'success');
+      }
+    };
+
+    window.startGuestAccount = function() {
+      const accounts = getAllAccounts();
+      let guest = Object.values(accounts).find(a => a.isGuest);
+      if (!guest) {
+        guest = createInitialUserData('Gast-Lernender', 'gast@lernnexus.local', '', true);
+        accounts[guest.id] = guest;
+        saveAllAccounts(accounts);
+      }
+      enterDashboardWithUser(guest);
+      showToast('Gast-Profil gestartet!', 'success');
+    };
+
+    window.logoutToSwitcher = function() {
+      stopSpeaking();
+      safeRemoveStorage(SESSION_KEY);
+      currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('flex');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      renderSavedProfilesBar();
+    };
+
+    function enterDashboardWithUser(userObj) {
+      currentUser = userObj;
+
+      // Update daily streak
+      const today = new Date().toISOString().split('T')[0];
+      if (currentUser.lastActiveDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+        currentUser.streak = currentUser.lastActiveDate === yesterday ? (currentUser.streak || 1) + 1 : 1;
+        currentUser.lastActiveDate = today;
+      }
+
+      persistCurrentUser();
+
+      // Switch screens
+      document.getElementById('auth-screen').classList.add('hidden');
+      const shell = document.getElementById('app-shell');
+      shell.classList.remove('hidden');
+      shell.classList.add('flex');
+
+      // Populate UI user info
+      document.getElementById('user-display-name').textContent = currentUser.name;
+      document.getElementById('user-avatar-initials').textContent = (currentUser.name || 'U').slice(0, 2).toUpperCase();
+      document.getElementById('welcome-heading').textContent = `Hallo ${currentUser.name}! 👋`;
+      document.getElementById('settings-name-input').value = currentUser.name;
+      document.getElementById('settings-apikey-input').value = currentUser.apiKey || '';
+
+      populateSubjectSelects();
+      setTutorLayout(currentUser.tutorLayout || 'both');
+      refreshAllUI();
+      switchTab(currentTab);
+    }
+
+    // =========================================================================
+    // 3. GEMINI API CLIENT + SMART OFFLINE FALLBACK
+    // =========================================================================
+    async function callGemini({ prompt, systemInstruction = '', imageBase64 = null, imageMime = 'image/jpeg', jsonSchema = null }) {
+      const apiKey = (currentUser?.apiKey || '').trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const parts = [{ text: prompt }];
+      if (imageBase64) {
+        parts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
+      }
+
+      const payload = { contents: [{ role: 'user', parts }] };
+      if (systemInstruction) {
+        payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+      }
+      if (jsonSchema) {
+        payload.generationConfig = {
+          responseMimeType: 'application/json',
+          responseSchema: jsonSchema
+        };
+      }
+
+      const delays = [1000, 2000, 3500];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Leere Antwort');
+          return text;
+        } catch (err) {
+          if (attempt === delays.length) throw err;
+          await new Promise(r => setTimeout(r, delays[attempt]));
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION, SUBJECTS & SAMPLE DATA
+    // =========================================================================
+    window.switchTab = function(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`panel-${tabName}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow'
+          : 'nav-tab-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white hover:bg-slate-800/80';
+      });
+
+      refreshAllUI();
+    };
+
+    function populateSubjectSelects() {
+      const ids = ['tutor-subject-select', 'quiz-subject-select', 'ai-card-subject', 'manual-card-subject'];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = currentUser.subjects.map(s => `<option value="${s.id}">${s.icon} ${escapeHtml(s.name)}</option>`).join('');
+        if (currentUser.subjects.some(s => s.id === currentUser.activeSubjectId)) {
+          el.value = currentUser.activeSubjectId;
+        }
+      });
+    }
+
+    window.setActiveSubject = function(subId) {
+      currentUser.activeSubjectId = subId;
+      populateSubjectSelects();
+      persistCurrentUser();
+    };
+
+    window.addSubject = function() {
+      const name = document.getElementById('new-subject-name').value.trim();
+      const icon = document.getElementById('new-subject-icon').value.trim() || '📘';
+      if (!name) return showToast('Bitte gib einen Fachnamen ein.', 'error');
+
+      const id = name.toLowerCase().replace(/[^a-z0-9]/g, '') + '_' + Date.now().toString().slice(-4);
+      currentUser.subjects.push({ id, name, icon });
+      currentUser.activeSubjectId = id;
+      document.getElementById('new-subject-name').value = '';
+      closeModal('subject-modal');
+      populateSubjectSelects();
+      refreshAllUI();
+      persistCurrentUser();
+      showToast(`Fach "${name}" angelegt!`, 'success');
+    };
+
+    window.loadSampleData7thGrade = function() {
+      if (currentUser.cards.length > 0) {
+        return showToast('Du hast bereits eigene Karteikarten angelegt.', 'info');
+      }
+      currentUser.subjects = [
+        { id: 'allgemein', name: 'Allgemein', icon: '📘' },
+        { id: 'englisch', name: 'Englisch', icon: '🇬🇧' },
+        { id: 'mathe', name: 'Mathematik', icon: '📐' }
+      ];
+      currentUser.activeSubjectId = 'englisch';
+      currentUser.cards = [
+        {
+          id: 'sample_1',
+          subjectId: 'englisch',
+          front: 'Will-future Bildung: [...] + Infinitiv (Verneinung: [...])',
+          back: 'will + Infinitiv (Verneinung: won\'t + Infinitiv) – für Vorhersagen und spontane Entschlüsse.',
+          hint: 'Beispiel: Tomorrow it will rain in Wales.',
+          intervalDays: 1,
+          dueAt: Date.now() - 1000
+        },
+        {
+          id: 'sample_2',
+          subjectId: 'englisch',
+          front: 'Conditional 1: If + [...], [...] + Infinitiv',
+          back: 'If + Simple Present, will / won\'t + Infinitiv (für reale, wahrscheinliche Bedingungen).',
+          hint: 'Nach "if" steht niemals "will"!',
+          intervalDays: 1,
+          dueAt: Date.now() - 1000
+        },
+        {
+          id: 'sample_3',
+          subjectId: 'englisch',
+          front: 'Conditional 2: If + [...], [...] + Infinitiv',
+          back: 'If + Simple Past, would / wouldn\'t + Infinitiv (für unwahrscheinliche / vorgestellte Situationen).',
+          hint: 'Beispiel: If I lived in a castle in Wales, I would invite you.',
+          intervalDays: 1,
+          dueAt: Date.now() - 1000
+        },
+        {
+          id: 'sample_4',
+          subjectId: 'mathe',
+          front: 'Prozentwert berechnen: W = [...]',
+          back: 'W = G · p% (Grundwert mal Prozentsatz)',
+          hint: 'Beispiel: 20 % von 50 € = 50 · 0,20 = 10 €',
+          intervalDays: 1,
+          dueAt: Date.now() - 1000
+        }
+      ];
+      addXp(15);
+      populateSubjectSelects();
+      refreshAllUI();
+      persistCurrentUser();
+      showToast('Beispieldaten für die 7. Klasse geladen!', 'success');
+    };
+
+    function updateHeaderBadges() {
+      const dueCount = (currentUser?.cards || []).filter(c => c.dueAt <= Date.now()).length;
+      document.getElementById('nav-due-badge').textContent = dueCount;
+      document.getElementById('header-xp-badge').textContent = `${currentUser?.xp || 0} XP`;
+    }
+
+    function refreshAllUI() {
+      if (!currentUser) return;
+      updateHeaderBadges();
+
+      const dueCount = currentUser.cards.filter(c => c.dueAt <= Date.now()).length;
+      document.getElementById('stat-due-cards').textContent = dueCount;
+      document.getElementById('stat-streak').textContent = currentUser.streak || 1;
+      document.getElementById('stat-xp-sub').textContent = `${currentUser.xp || 0} XP gesammelt`;
+      document.getElementById('stat-quiz-count').textContent = currentUser.quizHistory.length;
+
+      if (currentUser.quizHistory.length > 0) {
+        const avg = currentUser.quizHistory.reduce((s, item) => s + item.grade, 0) / currentUser.quizHistory.length;
+        document.getElementById('stat-avg-grade').textContent = `Ø Note: ${avg.toFixed(1).replace('.', ',')}`;
+      } else {
+        document.getElementById('stat-avg-grade').textContent = 'Noch kein Test';
+      }
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const upcoming = (currentUser.exams || []).filter(ex => ex.date >= todayStr);
+      document.getElementById('stat-exams-count').textContent = upcoming.length;
+      document.getElementById('stat-next-exam').textContent = upcoming[0]
+        ? `${upcoming[0].title} (${formatDateDe(upcoming[0].date)})`
+        : 'Keine Termine';
+
+      document.getElementById('sample-data-btn').classList.toggle('hidden', currentUser.cards.length > 0);
+
+      renderOverviewTab();
+      renderChatMessages();
+      renderFlashcardsTab();
+      renderPlannerAndNotes();
+    }
+
+    function renderOverviewTab() {
+      const subGrid = document.getElementById('overview-subjects-grid');
+      subGrid.innerHTML = currentUser.subjects.map(sub => {
+        const total = currentUser.cards.filter(c => c.subjectId === sub.id).length;
+        const due = currentUser.cards.filter(c => c.subjectId === sub.id && c.dueAt <= Date.now()).length;
+        return `
+          <div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-2xl shrink-0">${sub.icon}</span>
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-white truncate">${escapeHtml(sub.name)}</div>
+                <div class="text-xs text-slate-400">${total} Karten • ${due} fällig</div>
+              </div>
+            </div>
+            <button type="button" onclick="openSubjectCards('${sub.id}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold text-white transition shrink-0">
+              Üben
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const exList = document.getElementById('overview-exams-list');
+      if (!currentUser.exams || currentUser.exams.length === 0) {
+        exList.innerHTML = `
+          <div class="p-5 rounded-2xl bg-slate-950/60 border border-dashed border-slate-800 text-center space-y-2">
+            <p class="text-xs text-slate-400">Noch keine eigenen Prüfungstermine eingetragen.</p>
+            <button type="button" onclick="openModal('exam-modal')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+              + Termin eintragen
+            </button>
+          </div>
+        `;
+      } else {
+        exList.innerHTML = currentUser.exams.slice(0, 4).map(ex => {
+          const daysLeft = getDaysUntil(ex.date);
+          const badgeText = daysLeft === 0 ? 'Heute!' : daysLeft > 0 ? `in ${daysLeft} T.` : formatDateDe(ex.date);
+          return `
+            <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-white truncate">${escapeHtml(ex.title)}</div>
+                <div class="text-xs text-slate-400 truncate">${formatDateDe(ex.date)} ${ex.topics ? '• ' + escapeHtml(ex.topics) : ''}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/25 text-xs font-bold shrink-0">
+                ${badgeText}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    window.openSubjectCards = function(subId) {
+      selectedSubjectFilter = subId;
+      practiceAllMode = false;
+      currentCardIndex = 0;
+      switchTab('flashcards');
+    };
+
+    // =========================================================================
+    // 5. KI-TUTOR: LIVE VOICE & CHAT
+    // =========================================================================
+    window.setTutorLayout = function(mode) {
+      if (currentUser) {
+        currentUser.tutorLayout = mode;
+        persistCurrentUser();
+      }
+      const voicePanel = document.getElementById('tutor-voice-panel');
+      const chatPanel = document.getElementById('tutor-chat-panel');
+
+      ['both', 'voice', 'chat'].forEach(m => {
+        const btn = document.getElementById(`layout-${m}-btn`);
+        if (!btn) return;
+        btn.className = m === mode
+          ? 'px-2.5 py-1 rounded-lg text-xs font-bold transition bg-indigo-600 text-white'
+          : 'px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+      });
+
+      if (mode === 'both') {
+        voicePanel.classList.remove('hidden', 'lg:col-span-12');
+        voicePanel.classList.add('lg:col-span-5');
+        chatPanel.classList.remove('hidden', 'lg:col-span-12');
+        chatPanel.classList.add('lg:col-span-7');
+      } else if (mode === 'voice') {
+        voicePanel.classList.remove('hidden', 'lg:col-span-5');
+        voicePanel.classList.add('lg:col-span-12');
+        chatPanel.classList.add('hidden');
+      } else {
+        voicePanel.classList.add('hidden');
+        chatPanel.classList.remove('hidden', 'lg:col-span-7');
+        chatPanel.classList.add('lg:col-span-12');
+      }
+    };
+
+    function initSpeechRec() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const rec = new SR();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = document.getElementById('voice-lang-select')?.value || 'de-DE';
+
+      rec.onstart = () => { isListening = true; updateVoiceUI(); };
+      rec.onresult = (e) => {
+        let interim = '';
+        let finalStr = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalStr += t;
+          else interim += t;
+        }
+        document.getElementById('voice-live-transcript').textContent = finalStr || interim || 'Ich höre zu...';
+        if (finalStr.trim()) {
+          isListening = false;
+          updateVoiceUI();
+          document.getElementById('tutor-prompt').value = finalStr.trim();
+          sendTutorMessage(null, true);
+        }
+      };
+      rec.onerror = () => { isListening = false; updateVoiceUI(); };
+      rec.onend = () => { isListening = false; updateVoiceUI(); };
+      return rec;
+    }
+
+    window.updateVoiceLanguage = function() {
+      if (recognition) recognition.lang = document.getElementById('voice-lang-select').value;
+    };
+
+    function updateVoiceUI() {
+      const orb = document.getElementById('voice-orb-btn');
+      const icon = document.getElementById('voice-orb-icon');
+      const label = document.getElementById('voice-orb-label');
+      const status = document.getElementById('voice-status-text');
+
+      orb.classList.remove('orb-listening', 'orb-speaking');
+      if (isListening) {
+        orb.classList.add('orb-listening');
+        icon.textContent = '👂';
+        label.textContent = 'Höre zu...';
+        status.textContent = 'Sprich jetzt deine Frage';
+      } else if (isSpeaking) {
+        orb.classList.add('orb-speaking');
+        icon.textContent = '🔊';
+        label.textContent = 'KI spricht';
+        status.textContent = 'Tippen zum Stoppen';
+      } else {
+        icon.textContent = '🎙️';
+        label.textContent = 'Tippen zum Reden';
+        status.textContent = 'Bereit zum Sprechen';
+      }
+    }
+
+    window.toggleVoiceSession = function() {
+      if (isSpeaking) {
+        stopSpeaking();
+        return;
+      }
+      if (!recognition) recognition = initSpeechRec();
+      if (!recognition) {
+        showToast('Spracheingabe wird in diesem Browser leider nicht unterstützt.', 'error');
+        return;
+      }
+      if (isListening) {
+        recognition.stop();
+        isListening = false;
+        updateVoiceUI();
+      } else {
+        recognition.lang = document.getElementById('voice-lang-select').value;
+        try { recognition.start(); } catch (e) {}
+      }
+    };
+
+    function speakText(text, langOverride = null) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[*_`#>-]/g, '').replace(/\n+/g, '. ');
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = langOverride || document.getElementById('voice-lang-select')?.value || 'de-DE';
+      utter.onstart = () => { isSpeaking = true; updateVoiceUI(); };
+      utter.onend = () => { isSpeaking = false; updateVoiceUI(); };
+      utter.onerror = () => { isSpeaking = false; updateVoiceUI(); };
+      window.speechSynthesis.speak(utter);
+    }
+
+    window.stopSpeaking = function() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      updateVoiceUI();
+    };
+
+    window.startOralDrill = async function(type) {
+      const subName = currentUser.subjects.find(s => s.id === currentUser.activeSubjectId)?.name || 'Allgemein';
+      const prompt = type === 'quiz'
+        ? `Starte eine kurze mündliche Abfrage im Fach ${subName}. Stelle mir EINE kurze Frage, damit ich laut antworten kann.`
+        : `Lass uns im Fach ${subName} Sätze und Aussprache üben. Gib mir EINEN kurzen Satz zum Nachsprechen oder Übersetzen.`;
+      document.getElementById('tutor-prompt').value = prompt;
+      await sendTutorMessage(null, true);
+    };
+
+    function renderChatMessages() {
+      const box = document.getElementById('tutor-messages');
+      box.innerHTML = (currentUser.chatHistory || []).map((m, idx) => {
+        const isUser = m.role === 'user';
+        return `
+          <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[86%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
+              isUser
+                ? 'bg-indigo-600 text-white rounded-br-sm'
+                : 'bg-slate-800/90 text-slate-100 border border-slate-700/70 rounded-bl-sm'
+            }">
+              ${m.hasImage ? '<div class="text-[11px] font-bold mb-1 text-indigo-200">📸 Foto angehängt</div>' : ''}
+              <div>${formatMarkdown(m.text)}</div>
+              ${!isUser ? `
+                <button type="button" onclick="speakChatMessage(${idx})" class="mt-2 text-[11px] font-semibold text-indigo-300 hover:text-white block">
+                  🔊 Vorlesen
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    window.speakChatMessage = function(idx) {
+      const msg = currentUser.chatHistory[idx];
+      if (msg) speakText(msg.text);
+    };
+
+    window.handleChatKeydown = function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendTutorMessage(e);
+      }
+    };
+
+    window.handleTutorImageUpload = function(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        pendingImageMime = file.type || 'image/jpeg';
+        pendingImageBase64 = dataUrl.split(',')[1];
+        document.getElementById('tutor-image-preview').src = dataUrl;
+        document.getElementById('tutor-image-preview-box').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.removeTutorImage = function() {
+      pendingImageBase64 = null;
+      pendingImageMime = null;
+      document.getElementById('tutor-image-input').value = '';
+      document.getElementById('tutor-image-preview-box').classList.add('hidden');
+    };
+
+    window.triggerQuickPrompt = function(text) {
+      const inp = document.getElementById('tutor-prompt');
+      inp.value = inp.value.trim() ? `${inp.value.trim()}\n\n${text}` : text;
+      sendTutorMessage();
+    };
+
+    window.sendTutorMessage = async function(e, forceSpeak = false) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById('tutor-prompt');
+      const userText = inp.value.trim();
+      if (!userText && !pendingImageBase64) return;
+
+      const subName = currentUser.subjects.find(s => s.id === currentUser.activeSubjectId)?.name || 'Allgemein';
+      const voiceLang = document.getElementById('voice-lang-select').value;
+
+      currentUser.chatHistory.push({
+        role: 'user',
+        text: userText || 'Bitte korrigiere und erkläre mein hochgeladenes Aufgaben-Foto.',
+        hasImage: Boolean(pendingImageBase64)
+      });
+      inp.value = '';
+      renderChatMessages();
+
+      const sendBtn = document.getElementById('tutor-send-btn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = '...';
+
+      const imgB64 = pendingImageBase64;
+      const imgMime = pendingImageMime;
+      removeTutorImage();
+
+      try {
+        const sys = `Du bist ein motivierender, klarer KI-Lerntutor für Schüler im Fach ${subName}. Erkläre Schritt für Schritt, benote eingereichte Lösungen fair mit einer deutschen Schulnote (1–6) und gib konkrete Verbesserungstipps.`;
+        const reply = await callGemini({
+          prompt: userText || 'Analysiere dieses Foto, korrigiere mögliche Fehler und erkläre den Lösungsweg.',
+          systemInstruction: sys,
+          imageBase64: imgB64,
+          imageMime: imgMime
+        });
+
+        currentUser.chatHistory.push({ role: 'ai', text: reply });
+        addXp(5);
+        renderChatMessages();
+        persistCurrentUser();
+
+        if (forceSpeak || document.getElementById('auto-speak-toggle').checked) {
+          speakText(reply, voiceLang);
+        }
+      } catch (err) {
+        const offlineHelp = `⚠️ **KI-Verbindung gerade offline.**\n\nWenn du diese Datei außerhalb der Vorschau als eigene Webseite nutzt, kannst du oben rechts unter **⚙️ Einstellungen** deinen eigenen kostenlosen **Gemini API-Key** hinterlegen.\n\n*Tipp:* Nutze solange deine **Karteikarten** und **Smart-Notizen**!`;
+        currentUser.chatHistory.push({ role: 'ai', text: offlineHelp });
+        renderChatMessages();
+        persistCurrentUser();
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Senden';
+      }
+    };
+
+    window.clearTutorChat = function() {
+      stopSpeaking();
+      currentUser.chatHistory = [
+        { role: 'ai', text: 'Chat geleert! Worauf wollen wir uns jetzt konzentrieren?' }
+      ];
+      renderChatMessages();
+      persistCurrentUser();
+    };
+
+    window.saveChatToCardsModal = function() {
+      const lastMessages = currentUser.chatHistory.slice(-4).map(m => m.text).join('\n\n');
+      document.getElementById('ai-card-subject').value = currentUser.activeSubjectId;
+      document.getElementById('ai-card-prompt').value = lastMessages;
+      openModal('ai-card-modal');
+    };
+
+    // =========================================================================
+    // 6. FLASHCARDS & SPACED REPETITION
+    // =========================================================================
+    function getCardQueue() {
+      const now = Date.now();
+      return currentUser.cards.filter(c => {
+        const subMatch = selectedSubjectFilter === 'all' || c.subjectId === selectedSubjectFilter;
+        return subMatch && (practiceAllMode || c.dueAt <= now);
+      });
+    }
+
+    function renderFlashcardsTab() {
+      const filterBar = document.getElementById('flashcard-subject-filters');
+      const allDue = currentUser.cards.filter(c => c.dueAt <= Date.now()).length;
+
+      let html = `
+        <button type="button" onclick="selectCardSubject('all')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+          selectedSubjectFilter === 'all'
+            ? 'bg-indigo-600 text-white'
+            : 'bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-700'
+        }">
+          Alle (${allDue} fällig)
+        </button>
+      `;
+
+      currentUser.subjects.forEach(s => {
+        const due = currentUser.cards.filter(c => c.subjectId === s.id && c.dueAt <= Date.now()).length;
+        html += `
+          <button type="button" onclick="selectCardSubject('${s.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+            selectedSubjectFilter === s.id
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-700'
+          }">
+            ${s.icon} ${escapeHtml(s.name)} (${due})
+          </button>
+        `;
+      });
+      filterBar.innerHTML = html;
+
+      const queue = getCardQueue();
+      const stage = document.getElementById('flashcard-stage');
+      const empty = document.getElementById('flashcard-empty');
+
+      if (queue.length === 0) {
+        stage.classList.add('hidden');
+        empty.classList.remove('hidden');
+        const totalInSubject = currentUser.cards.filter(c => selectedSubjectFilter === 'all' || c.subjectId === selectedSubjectFilter).length;
+        document.getElementById('practice-all-btn').classList.toggle('hidden', totalInSubject === 0);
+        document.getElementById('empty-deck-title').textContent = totalInSubject > 0
+          ? 'Alle fälligen Karten geschafft! 🎉'
+          : 'Noch keine Karteikarten in diesem Fach';
+        return;
+      }
+
+      stage.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      if (currentCardIndex >= queue.length) currentCardIndex = 0;
+      const card = queue[currentCardIndex];
+      const sub = currentUser.subjects.find(s => s.id === card.subjectId);
+
+      isCardFlipped = false;
+      document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+      document.getElementById('card-counter-label').textContent = `Karte ${currentCardIndex + 1} von ${queue.length}`;
+      document.getElementById('card-front-subject').textContent = `${sub?.icon || '📘'} ${sub?.name || 'Fach'}`;
+      document.getElementById('card-front-text').innerHTML = escapeHtml(card.front).replace(/\[\.\.\.\]/g, '<span class="px-2 py-0.5 mx-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-extrabold">[ ... ]</span>');
+      document.getElementById('card-back-text').innerHTML = formatMarkdown(card.back);
+      document.getElementById('card-hint-text').textContent = card.hint ? `💡 ${card.hint}` : '';
+
+      const nextGood = Math.max(1, Math.round((card.intervalDays || 1) * 2));
+      const nextEasy = Math.max(3, Math.round((card.intervalDays || 1) * 3.5));
+      document.getElementById('rate-good-label').textContent = `${nextGood} Tag${nextGood > 1 ? 'e' : ''}`;
+      document.getElementById('rate-easy-label').textContent = `${nextEasy} Tage`;
+    }
+
+    window.selectCardSubject = function(subId) {
+      selectedSubjectFilter = subId;
+      practiceAllMode = false;
+      currentCardIndex = 0;
+      renderFlashcardsTab();
+    };
+
+    window.enablePracticeAll = function() {
+      practiceAllMode = true;
+      currentCardIndex = 0;
+      renderFlashcardsTab();
+    };
+
+    window.flipFlashcard = function() {
+      isCardFlipped = !isCardFlipped;
+      document.getElementById('flashcard-inner').classList.toggle('rotate-y-180', isCardFlipped);
+    };
+
+    window.speakCardFront = function() {
+      const queue = getCardQueue();
+      if (!queue.length) return;
+      speakText(queue[currentCardIndex].front.replace(/\[\.\.\.\]/g, 'blank'));
+    };
+
+    window.rateCard = function(rating) {
+      const queue = getCardQueue();
+      if (!queue.length) return;
+      const card = queue[currentCardIndex];
+
+      if (rating === 1) {
+        card.intervalDays = 0;
+        card.dueAt = Date.now() + 60 * 1000;
+      } else if (rating === 2) {
+        card.intervalDays = 0.5;
+        card.dueAt = Date.now() + 12 * 3600 * 1000;
+      } else if (rating === 3) {
+        card.intervalDays = Math.max(1, Math.round((card.intervalDays || 1) * 2));
+        card.dueAt = Date.now() + card.intervalDays * 86400 * 1000;
+        addXp(10);
+      } else if (rating === 4) {
+        card.intervalDays = Math.max(3, Math.round((card.intervalDays || 1) * 3.5));
+        card.dueAt = Date.now() + card.intervalDays * 86400 * 1000;
+        addXp(15);
+      }
+
+      if (practiceAllMode) currentCardIndex = (currentCardIndex + 1) % queue.length;
+      refreshAllUI();
+      persistCurrentUser();
+    };
+
+    window.deleteCurrentCard = function() {
+      const queue = getCardQueue();
+      if (!queue.length) return;
+      const card = queue[currentCardIndex];
+      currentUser.cards = currentUser.cards.filter(c => c.id !== card.id);
+      refreshAllUI();
+      persistCurrentUser();
+      showToast('Karte gelöscht.', 'info');
+    };
+
+    window.saveManualCard = function() {
+      const subjectId = document.getElementById('manual-card-subject').value;
+      const front = document.getElementById('manual-card-front').value.trim();
+      const back = document.getElementById('manual-card-back').value.trim();
+      const hint = document.getElementById('manual-card-hint').value.trim();
+      if (!front || !back) return showToast('Bitte Vorder- und Rückseite ausfüllen.', 'error');
+
+      currentUser.cards.unshift({
+        id: 'card_' + Date.now(),
+        subjectId,
+        front,
+        back,
+        hint,
+        intervalDays: 1,
+        dueAt: Date.now() - 1000
+      });
+
+      document.getElementById('manual-card-front').value = '';
+      document.getElementById('manual-card-back').value = '';
+      document.getElementById('manual-card-hint').value = '';
+      closeModal('manual-card-modal');
+      selectedSubjectFilter = subjectId;
+      practiceAllMode = false;
+      addXp(5);
+      refreshAllUI();
+      persistCurrentUser();
+      showToast('Karteikarte gespeichert!', 'success');
+    };
+
+    window.generateAiCards = async function() {
+      const subjectId = document.getElementById('ai-card-subject').value;
+      const subName = currentUser.subjects.find(s => s.id === subjectId)?.name || 'Allgemein';
+      const topic = document.getElementById('ai-card-prompt').value.trim();
+      if (!topic) return showToast('Bitte gib ein Thema ein.', 'error');
+
+      const btn = document.getElementById('ai-card-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Erstelle Karten...';
+
+      try {
+        const schema = {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              front: { type: 'STRING' },
+              back: { type: 'STRING' },
+              hint: { type: 'STRING' }
+            },
+            required: ['front', 'back', 'hint']
+          }
+        };
+
+        const raw = await callGemini({
+          prompt: `Erstelle 5 klare Lern-Karteikarten im Fach ${subName} zum Thema: "${topic}". Verwende teilweise Lückentexte mit [...] auf der Vorderseite.`,
+          jsonSchema: schema
+        });
+
+        const cards = JSON.parse(raw);
+        cards.forEach((c, idx) => {
+          currentUser.cards.unshift({
+            id: `ai_${Date.now()}_${idx}`,
+            subjectId,
+            front: c.front,
+            back: c.back,
+            hint: c.hint || '',
+            intervalDays: 1,
+            dueAt: Date.now() - 1000
+          });
+        });
+
+        closeModal('ai-card-modal');
+        selectedSubjectFilter = subjectId;
+        practiceAllMode = false;
+        currentCardIndex = 0;
+        addXp(20);
+        switchTab('flashcards');
+        persistCurrentUser();
+        showToast(`${cards.length} Karteikarten erstellt!`, 'success');
+      } catch (e) {
+        showToast('KI konnte gerade nicht erreicht werden. Prüfe Internet oder API-Key.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '5 Karten erstellen';
+      }
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (currentTab !== 'flashcards') return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (e.code === 'Space') { e.preventDefault(); flipFlashcard(); }
+      else if (['1', '2', '3', '4'].includes(e.key)) rateCard(Number(e.key));
+    });
+
+    // =========================================================================
+    // 7. QUIZ, EXAM PLANNER & SMART NOTES
+    // =========================================================================
+    window.startAiQuiz = async function() {
+      const subjectId = document.getElementById('quiz-subject-select').value;
+      const subName = currentUser.subjects.find(s => s.id === subjectId)?.name || 'Allgemein';
+      const mode = document.getElementById('quiz-mode-select').value;
+      const level = document.getElementById('quiz-level-input').value.trim() || '7. Klasse';
+      const topic = document.getElementById('quiz-topic-input').value.trim();
+      if (!topic) return showToast('Bitte gib ein Thema ein.', 'error');
+
+      const btn = document.getElementById('start-quiz-btn');
+      btn.disabled = true;
+      btn.textContent = 'KI erstellt Quiz...';
+      const count = mode === 'exam' ? 6 : 4;
+
+      try {
+        const schema = {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            questions: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  type: { type: 'STRING' },
+                  question: { type: 'STRING' },
+                  options: { type: 'ARRAY', items: { type: 'STRING' } },
+                  correctAnswer: { type: 'STRING' },
+                  explanation: { type: 'STRING' }
+                },
+                required: ['type', 'question', 'options', 'correctAnswer', 'explanation']
+              }
+            }
+          },
+          required: ['title', 'questions']
+        };
+
+        const raw = await callGemini({
+          prompt: `Erstelle ein Quiz mit ${count} Aufgaben für Niveau "${level}" im Fach ${subName} zum Thema "${topic}".
+          Nutze "mc" (mit 4 Optionen in options) und "open" (mit options: []).`,
+          jsonSchema: schema
+        });
+
+        activeQuiz = JSON.parse(raw);
+        activeQuiz.subjectId = subjectId;
+        activeQuiz.subName = subName;
+        renderQuizQuestions(mode === 'exam');
+      } catch (e) {
+        showToast('Quiz konnte nicht erstellt werden.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Quiz mit KI erstellen';
+      }
+    };
+
+    function renderQuizQuestions(withTimer) {
+      document.getElementById('quiz-setup-box').classList.add('hidden');
+      document.getElementById('quiz-result-box').classList.add('hidden');
+      document.getElementById('quiz-active-box').classList.remove('hidden');
+
+      document.getElementById('quiz-title-display').textContent = activeQuiz.title;
+      document.getElementById('quiz-questions-container').innerHTML = activeQuiz.questions.map((q, i) => {
+        if (q.type === 'mc' && q.options?.length > 0) {
+          return `
+            <div class="p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+              <div class="text-xs font-bold text-indigo-400">Aufgabe ${i + 1}</div>
+              <p class="font-semibold text-sm text-white">${escapeHtml(q.question)}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${q.options.map(opt => `
+                  <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/40 cursor-pointer text-xs sm:text-sm text-slate-200">
+                    <input type="radio" name="q_ans_${i}" value="${escapeHtml(opt)}" class="accent-indigo-500" />
+                    <span>${escapeHtml(opt)}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+            <div class="text-xs font-bold text-violet-400">Aufgabe ${i + 1}</div>
+            <p class="font-semibold text-sm text-white">${escapeHtml(q.question)}</p>
+            <input type="text" id="q_open_${i}" placeholder="Deine Antwort..." class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+          </div>
+        `;
+      }).join('');
+
+      clearInterval(quizTimer);
+      const timerBadge = document.getElementById('quiz-timer-display');
+      if (withTimer) {
+        quizSecondsRemaining = 12 * 60;
+        quizTimer = setInterval(() => {
+          quizSecondsRemaining--;
+          const m = String(Math.floor(quizSecondsRemaining / 60)).padStart(2, '0');
+          const s = String(quizSecondsRemaining % 60).padStart(2, '0');
+          timerBadge.textContent = `⏱️ ${m}:${s}`;
+          if (quizSecondsRemaining <= 0) {
+            clearInterval(quizTimer);
+            gradeActiveQuiz();
+          }
+        }, 1000);
+      } else {
+        timerBadge.textContent = '⏱️ Kein Zeitlimit';
+      }
+    }
+
+    window.cancelQuiz = function() {
+      clearInterval(quizTimer);
+      document.getElementById('quiz-active-box').classList.add('hidden');
+      document.getElementById('quiz-setup-box').classList.remove('hidden');
+    };
+
+    window.gradeActiveQuiz = async function() {
+      clearInterval(quizTimer);
+      const btn = document.getElementById('submit-quiz-btn');
+      btn.disabled = true;
+      btn.textContent = 'KI benotet...';
+
+      const answers = activeQuiz.questions.map((q, i) => {
+        if (q.type === 'mc' && q.options?.length > 0) {
+          return document.querySelector(`input[name="q_ans_${i}"]:checked`)?.value || '(Keine Antwort)';
+        }
+        return document.getElementById(`q_open_${i}`)?.value.trim() || '(Keine Antwort)';
+      });
+
+      try {
+        const schema = {
+          type: 'OBJECT',
+          properties: {
+            grade: { type: 'NUMBER' },
+            gradeLabel: { type: 'STRING' },
+            summary: { type: 'STRING' },
+            items: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  isCorrect: { type: 'BOOLEAN' },
+                  feedback: { type: 'STRING' }
+                },
+                required: ['isCorrect', 'feedback']
+              }
+            }
+          },
+          required: ['grade', 'gradeLabel', 'summary', 'items']
+        };
+
+        const raw = await callGemini({
+          prompt: `Bewerte dieses Quiz im Fach ${activeQuiz.subName} fair mit einer deutschen Schulnote (1.0 bis 6.0):
+          ${activeQuiz.questions.map((q, i) => `Frage ${i + 1}: ${q.question}\nMusterlösung: ${q.correctAnswer}\nSchülerantwort: ${answers[i]}`).join('\n\n')}`,
+          jsonSchema: schema
+        });
+
+        const res = JSON.parse(raw);
+        currentUser.quizHistory.push({ date: new Date().toISOString(), subjectId: activeQuiz.subjectId, grade: res.grade });
+        addXp(30);
+        refreshAllUI();
+        persistCurrentUser();
+
+        document.getElementById('quiz-active-box').classList.add('hidden');
+        const resultBox = document.getElementById('quiz-result-box');
+        resultBox.classList.remove('hidden');
+        resultBox.innerHTML = `
+          <div class="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-bold uppercase text-indigo-200">Auswertung</span>
+              <h3 class="text-2xl font-extrabold mt-0.5">Note: ${escapeHtml(res.gradeLabel)} (${res.grade.toFixed(1).replace('.', ',')})</h3>
+              <p class="text-xs sm:text-sm text-indigo-100 mt-1">${escapeHtml(res.summary)}</p>
+            </div>
+            <button type="button" onclick="resetQuizUI()" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-xs shrink-0">
+              Neues Quiz starten
+            </button>
+          </div>
+          <div class="space-y-2.5">
+            ${activeQuiz.questions.map((q, i) => {
+              const fb = res.items[i] || { isCorrect: false, feedback: q.explanation };
+              return `
+                <div class="p-4 rounded-2xl bg-slate-900 border ${fb.isCorrect ? 'border-emerald-500/35' : 'border-rose-500/35'} space-y-1.5">
+                  <div class="text-xs font-bold ${fb.isCorrect ? 'text-emerald-400' : 'text-rose-400'}">
+                    ${fb.isCorrect ? '✅ Richtig' : '❌ Verbessern'} • Aufgabe ${i + 1}
+                  </div>
+                  <p class="font-semibold text-sm text-white">${escapeHtml(q.question)}</p>
+                  <div class="text-xs text-slate-400">Deine Antwort: <strong class="text-white">${escapeHtml(answers[i])}</strong> | Lösung: <strong class="text-emerald-400">${escapeHtml(q.correctAnswer)}</strong></div>
+                  <p class="text-xs bg-slate-950 p-2.5 rounded-xl text-slate-300">${escapeHtml(fb.feedback)}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } catch (e) {
+        showToast('Auswertung fehlgeschlagen.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ Abgeben & benoten';
+      }
+    };
+
+    window.resetQuizUI = function() {
+      document.getElementById('quiz-result-box').classList.add('hidden');
+      document.getElementById('quiz-setup-box').classList.remove('hidden');
+    };
+
+    // Exams & Notes
+    window.addExam = function() {
+      const title = document.getElementById('new-exam-title').value.trim();
+      const date = document.getElementById('new-exam-date').value;
+      const topics = document.getElementById('new-exam-topics').value.trim();
+      if (!title || !date) return showToast('Bitte Titel und Datum angeben.', 'error');
+
+      currentUser.exams.push({ id: 'ex_' + Date.now(), title, date, topics });
+      currentUser.exams.sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('new-exam-title').value = '';
+      document.getElementById('new-exam-date').value = '';
+      document.getElementById('new-exam-topics').value = '';
+      closeModal('exam-modal');
+      refreshAllUI();
+      persistCurrentUser();
+      showToast('Termin gespeichert!', 'success');
+    };
+
+    window.deleteExam = function(id) {
+      currentUser.exams = currentUser.exams.filter(ex => ex.id !== id);
+      refreshAllUI();
+      persistCurrentUser();
+    };
+
+    function renderPlannerAndNotes() {
+      const exBox = document.getElementById('planner-exams-container');
+      if (!currentUser.exams || currentUser.exams.length === 0) {
+        exBox.innerHTML = `<p class="text-xs text-slate-400">Keine eigenen Termine eingetragen. Klicke auf „+ Termin“, um eine Klassenarbeit hinzuzufügen.</p>`;
+      } else {
+        exBox.innerHTML = currentUser.exams.map(ex => `
+          <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${escapeHtml(ex.title)}</div>
+              <div class="text-xs text-slate-400 truncate">${formatDateDe(ex.date)} ${ex.topics ? '• ' + escapeHtml(ex.topics) : ''}</div>
+            </div>
+            <button type="button" onclick="deleteExam('${ex.id}')" class="text-xs text-rose-400 hover:underline font-bold shrink-0">✕</button>
+          </div>
+        `).join('');
+      }
+
+      const tabsBar = document.getElementById('notes-tabs-list');
+      tabsBar.innerHTML = (currentUser.notes || []).map(n => `
+        <button type="button" onclick="selectNote('${n.id}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+          n.id === activeNoteId
+            ? 'bg-indigo-600 text-white'
+            : 'bg-slate-950 border border-slate-800 text-slate-300'
+        }">
+          ${escapeHtml(n.title || 'Notiz')}
+        </button>
+      `).join('');
+
+      const note = currentUser.notes.find(n => n.id === activeNoteId) || currentUser.notes[0];
+      if (note) {
+        activeNoteId = note.id;
+        document.getElementById('note-title-input').value = note.title;
+        document.getElementById('note-content-input').value = note.content;
+      } else {
+        document.getElementById('note-title-input').value = '';
+        document.getElementById('note-content-input').value = '';
+      }
+    }
+
+    window.selectNote = function(id) {
+      activeNoteId = id;
+      renderPlannerAndNotes();
+    };
+
+    window.createNewNote = function() {
+      const id = 'note_' + Date.now();
+      currentUser.notes.unshift({ id, title: 'Neue Notiz', content: '' });
+      activeNoteId = id;
+      renderPlannerAndNotes();
+      persistCurrentUser();
+    };
+
+    window.saveCurrentNote = function() {
+      const title = document.getElementById('note-title-input').value.trim() || 'Neue Notiz';
+      const content = document.getElementById('note-content-input').value;
+      let note = currentUser.notes.find(n => n.id === activeNoteId);
+      if (!note) {
+        note = { id: 'note_' + Date.now(), title, content };
+        currentUser.notes.unshift(note);
+        activeNoteId = note.id;
+      } else {
+        note.title = title;
+        note.content = content;
+      }
+      renderPlannerAndNotes();
+      persistCurrentUser();
+      showToast('Notiz gespeichert!', 'success');
+    };
+
+    window.deleteCurrentNote = function() {
+      if (!activeNoteId) return;
+      currentUser.notes = currentUser.notes.filter(n => n.id !== activeNoteId);
+      activeNoteId = currentUser.notes[0]?.id || null;
+      renderPlannerAndNotes();
+      persistCurrentUser();
+    };
+
+    window.convertNoteToCards = function() {
+      saveCurrentNote();
+      const text = document.getElementById('note-content-input').value.trim();
+      if (!text) return showToast('Bitte schreibe zuerst etwas in deine Notiz.', 'error');
+      document.getElementById('ai-card-subject').value = currentUser.activeSubjectId;
+      document.getElementById('ai-card-prompt').value = text;
+      openModal('ai-card-modal');
+    };
+
+    // =========================================================================
+    // 8. SETTINGS, BACKUP & HELPERS
+    // =========================================================================
+    window.updateProfileName = function() {
+      const newName = document.getElementById('settings-name-input').value.trim();
+      if (!newName) return showToast('Name darf nicht leer sein.', 'error');
+      currentUser.name = newName;
+      persistCurrentUser();
+      document.getElementById('user-display-name').textContent = newName;
+      document.getElementById('user-avatar-initials').textContent = newName.slice(0, 2).toUpperCase();
+      document.getElementById('welcome-heading').textContent = `Hallo ${newName}! 👋`;
+      showToast('Profilname aktualisiert!', 'success');
+    };
+
+    window.saveApiKeySetting = function() {
+      currentUser.apiKey = document.getElementById('settings-apikey-input').value.trim();
+      persistCurrentUser();
+      showToast(currentUser.apiKey ? 'Eigener API-Key gespeichert!' : 'API-Key entfernt.', 'success');
+    };
+
+    window.exportUserBackup = function() {
+      const blob = new Blob([JSON.stringify(currentUser, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LernNexus_${currentUser.name.replace(/[^a-z0-9]/gi, '_')}_Backup.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Persönliches Backup gespeichert!', 'success');
+    };
+
+    window.importUserBackup = function(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported.subjects || !imported.cards) throw new Error('Ungültiges Format');
+          const preservedId = currentUser.id;
+          currentUser = { ...createInitialUserData(currentUser.name, currentUser.email, currentUser.password, currentUser.isGuest), ...imported, id: preservedId };
+          persistCurrentUser();
+          populateSubjectSelects();
+          refreshAllUI();
+          closeModal('settings-modal');
+          showToast('Backup erfolgreich geladen!', 'success');
+        } catch (err) {
+          showToast('Backup-Datei konnte nicht gelesen werden.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    window.openModal = function(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    };
+
+    window.closeModal = function(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    };
+
+    function formatDateDe(iso) {
+      if (!iso) return '';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : iso;
+    }
+
+    function getDaysUntil(iso) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(iso + 'T00:00:00');
+      return Math.round((target - today) / 86400000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMarkdown(text) {
+      return escapeHtml(text)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/`(.*?)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-950 text-indigo-300 font-mono text-xs">$1</code>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold transition-opacity duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 9. BOOTSTRAP ON LOAD (AUTO-RESTORE ACTIVE SESSION IF PRESENT)
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSavedProfilesBar();
+      const activeSessionId = safeGetStorage(SESSION_KEY);
+      if (activeSessionId) {
+        const accounts = getAllAccounts();
+        if (accounts[activeSessionId]) {
+          enterDashboardWithUser(accounts[activeSessionId]);
+          return;
+        }
+      }
+      setAuthMode('register');
+    });
+  </script>
+</body>
+</html>
